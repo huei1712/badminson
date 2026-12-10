@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cầu lông góc nhìn thứ nhất – Multiplayer</title>
+<meta name="claude:search" content="Game cầu lông 3D góc nhìn thứ nhất: chuột chính là bàn tay cầm vợt, vung lên để lốp sâu, vung ngang để tạt, vung xuống khi cầu cao để đập, đưa nhẹ để bỏ nhỏ. Đánh đơn với máy trên sân trong nhà thi đấu, đến 11 điểm, ba mức độ khó, tự chạy vị trí. Thể loại game thể thao vợt, badminton.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nhanh, gọn, hào hứng như bảng điểm nhà thi đấu
+   IDEA: bảng điểm điện tử treo trên sân cầu lông
+   PICTURE: sân 3D góc nhìn thứ nhất phủ kín màn hình, vợt bám theo con trỏ
+   COLOUR and TYPE: xanh mặt sân #1f7a57, trắng vạch, cam san hô #ff5a3c; Barlow Condensed + Be Vietnam Pro
+   LAYOUT: toàn màn hình; chỉ còn tỉ số nhỏ ở trên, mọi tuỳ chọn nằm ở màn hình bắt đầu/tạm dừng */
+:root{color-scheme:dark;--court:#1f7a57;--acc:#ff5a3c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b0f0d;color:#eef3ef;font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}
+.stage{position:fixed;inset:0;overflow:hidden;background:#0b0f0d;touch-action:none;user-select:none;cursor:none}
+.stage>canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.sc{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:4px 14px;border-radius:999px;background:#0008;font:800 26px/1.2 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;z-index:1}
+.sc span{font:600 13px "Be Vietnam Pro",sans-serif;color:#c9d6cf}.sc b{min-width:1.3ch;text-align:center}.sc .sv{width:8px;height:8px;border-radius:50%}.sc .sv.on{background:var(--acc)}
+.spd{position:absolute;top:max(58px,calc(env(safe-area-inset-top) + 46px));left:50%;transform:translateX(-50%);font:700 18px "Barlow Condensed",sans-serif;color:#cfeedd;text-shadow:0 1px 6px #000a;pointer-events:none;z-index:1}
+.msg{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:90%;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 6px #000c;pointer-events:none;z-index:1}
+.pop{position:absolute;left:50%;top:22%;transform:translate(-50%,0);font:800 clamp(30px,5vw,52px)/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 2px 12px #000a;opacity:0;pointer-events:none;white-space:nowrap}
+.pop.show{animation:pop .9s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.05)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
+.ov{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;background:#0b120ed9;cursor:default}
+.ov[hidden]{display:none}
+.ov h2{font:800 clamp(36px,6vw,60px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+.ov p{max-width:56ch;margin:0;color:#c4d1ca}
+.ov .tip{font-size:14px;color:#9fb0a7}
+button{font:600 15px "Be Vietnam Pro",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #2c3a33;background:#131d18;color:#eef3ef;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important;font-size:17px;padding:0 28px}
+.menu{display:flex;flex-direction:column;align-items:center;gap:12px}.menu[hidden]{display:none}
+.join{display:flex;gap:8px}.join input{width:8.5em;min-height:44px;border-radius:8px;border:1px solid #2c3a33;background:#0f1713;color:#fff;font:700 20px 'Barlow Condensed',sans-serif;text-align:center;letter-spacing:.2em;text-transform:uppercase}
+.code{font:800 clamp(48px,9vw,88px)/1 'Barlow Condensed',sans-serif;letter-spacing:.18em;color:#ffd7cc}.code[hidden],.btns[hidden],.ctl[hidden],.btns button[hidden]{display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:center}
+.seg{display:flex;border:1px solid #2c3a33;border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent}.seg button.on{background:var(--court);color:#fff}
+label.tg{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}label.tg input{width:20px;height:20px;accent-color:var(--court)}
+@media(prefers-reduced-motion:reduce){.pop.show{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="sc"><i class="sv" id="svP"></i><span>Bạn</span><b id="sP">0</b>–<b id="sA">0</b><span id="nameA">Máy</span><i class="sv" id="svA"></i></div>
+  <div class="spd" id="spd"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="pop" id="pop"></div>
+  <div class="ov" id="ov">
+    <h2 id="ovT">Cầu lông góc nhìn thứ nhất</h2>
+    <p id="ovP">Chuột là bàn tay cầm vợt. Vung lên để lốp, vung xuống khi cầu cao để đập, vung ngang để tạt, đưa nhẹ để bỏ nhỏ. Được 11 điểm trước là thắng.</p>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Độ khó máy"><button type="button" data-d="0">Dễ</button><button type="button" data-d="1" class="on">Vừa</button><button type="button" data-d="2">Khó</button></div>
+      <label class="tg"><input type="checkbox" id="auto" checked> Tự chạy</label>
+      <label class="tg"><input type="checkbox" id="aim" checked> Tự ngắm</label>
+      <label class="tg"><input type="checkbox" id="ring" checked> Vòng đón cầu</label>
+    </div>
+    <div id="menu" class="menu">
+      <div class="btns"><button id="vsAI" type="button" class="pri" disabled>Chơi với máy</button><button id="mkRoom" type="button">Tạo phòng online</button></div>
+      <form class="join" id="joinF"><input id="code" maxlength="4" autocomplete="off" placeholder="Mã phòng" aria-label="Mã phòng"><button type="submit" id="joinB">Vào phòng</button></form>
+    </div>
+    <div class="code" id="codeBig" hidden></div>
+    <div class="btns" id="act" hidden><button id="go" type="button" class="pri">Tiếp tục</button><button type="button" id="newG">Ván mới</button><button type="button" id="leave">Về menu</button></div>
+    <p class="tip" id="load">Đang tải sân 3D…</p>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),stage=$('stage'),ov=$('ov');
+if(!window.THREE){$('load').textContent='Không tải được thư viện 3D. Hãy tải lại trang.'}else{
+/* ---------- constants (metres) ---------- */
+const L=6.7,HW=2.59,DW=3.05,NET=1.524,K=.2,G=9.81,EYE=1.65,REACH=.8,WIN=11;
+const DIFF=[{sp:3.4,react:.4,miss:.1,err:.18,smash:.3},{sp:4.4,react:.27,miss:.05,err:.1,smash:.55},{sp:5.4,react:.16,miss:.02,err:.05,smash:.8}];
+let diff=1;
+/* ---------- renderer ---------- */
+const R3=new THREE.WebGLRenderer({antialias:true});R3.setPixelRatio(Math.min(devicePixelRatio||1,1.5));R3.outputEncoding=THREE.sRGBEncoding;R3.shadowMap.enabled=true;stage.prepend(R3.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1a2421);scene.fog=new THREE.Fog(0x1a2421,22,48);
+const cam=new THREE.PerspectiveCamera(70,16/9,.03,100);cam.rotation.order='YXZ';scene.add(cam);
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
+scene.add(new THREE.HemisphereLight(0xeef4ff,0x30402f,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(3,12,4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});scene.add(sun);
+/* ---------- textures ---------- */
+function tex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t}
+const S=60;/* px per metre for court texture */
+const courtT=tex(Math.round(DW*2*S+40),Math.round(L*2*S+40),(g,w,h)=>{g.fillStyle='#1f7a57';g.fillRect(0,0,w,h);g.strokeStyle='#f4f7f2';g.lineWidth=.04*S;
+  const X=x=>w/2+x*S,Z=z=>h/2+z*S,ln=(a,b,c2,d)=>{g.beginPath();g.moveTo(X(a),Z(b));g.lineTo(X(c2),Z(d));g.stroke()};
+  g.strokeRect(X(-DW),Z(-L),DW*2*S,L*2*S);ln(-HW,-L,-HW,L);ln(HW,-L,HW,L);ln(-DW,-1.98,DW,-1.98);ln(-DW,1.98,DW,1.98);ln(-DW,-L+.76,DW,-L+.76);ln(-DW,L-.76,DW,L-.76);ln(0,-L,0,-1.98);ln(0,1.98,0,L)});
+const woodT=tex(256,256,(g,w,h)=>{for(let i=0;i<16;i++){g.fillStyle=`hsl(32,${40+Math.random()*10}%,${42+Math.random()*8}%)`;g.fillRect(0,i*16,w,16);g.fillStyle='rgba(0,0,0,.15)';g.fillRect(0,i*16,w,1);g.fillRect(Math.random()*w,i*16,1,16)}});
+woodT.wrapS=woodT.wrapT=THREE.RepeatWrapping;woodT.repeat.set(8,10);
+const netT=tex(128,64,(g,w,h)=>{g.strokeStyle='rgba(20,20,20,.9)';g.lineWidth=1.5;for(let x=0;x<=w;x+=8){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<=h;y+=8){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}});
+netT.wrapS=netT.wrapT=THREE.RepeatWrapping;netT.repeat.set(10,1.5);
+const strT=tex(64,64,(g,w,h)=>{g.strokeStyle='rgba(240,240,240,.85)';g.lineWidth=1.2;for(let x=2;x<w;x+=5){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=2;y<h;y+=5){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}});
+const adT=tex(512,64,(g,w,h)=>{g.fillStyle='#ff5a3c';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='800 40px "Barlow Condensed",sans-serif';g.fillText('GIẢI CẦU LÔNG MỞ RỘNG  •  NHÀ THI ĐẤU',18,46)});
+/* ---------- hall ---------- */
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const plane=(w,h,m,x,y,z,rx=0,ry=0)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(x,y,z);p.rotation.set(rx,ry,0);scene.add(p);return p};
+plane(30,40,M(0xffffff,{map:woodT,roughness:.5}),0,0,0,-Math.PI/2).receiveShadow=true;
+const court=plane(DW*2+.67,L*2+.67,M(0xffffff,{map:courtT,roughness:.8}),0,.005,0,-Math.PI/2);court.receiveShadow=true;
+plane(30,9,M(0x24312c),0,4.5,-20);plane(30,9,M(0x24312c),0,4.5,20,0,Math.PI);plane(40,9,M(0x2b3833),-15,4.5,0,0,Math.PI/2);plane(40,9,M(0x2b3833),15,4.5,0,0,-Math.PI/2);
+plane(30,1,M(0xffffff,{map:adT,emissive:0x331008}),0,.5,-19.9);
+for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++){const l=plane(2.4,.5,new THREE.MeshBasicMaterial({color:0xfdfbf2}),i*5,9,j*9,Math.PI/2)}
+for(let r=0;r<4;r++){const st=new THREE.Mesh(new THREE.BoxGeometry(24,.5,1.2),M(0x394641));st.position.set(0,.25+r*.5,-14-r*1.2);scene.add(st);
+  for(let k=0;k<14;k++)if(Math.random()<.55){const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.7,8),M(new THREE.Color().setHSL(Math.random(),.45,.45)));p.position.set(-11+k*1.7+Math.random()*.4,.95+r*.5,-14-r*1.2);scene.add(p)}}
+/* net */
+const postM=M(0xe9ece8,{metalness:.3});[-DW,DW].forEach(x=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.55,10),postM);p.position.set(x,.775,0);p.castShadow=true;scene.add(p)});
+const net=plane(DW*2,.76,new THREE.MeshBasicMaterial({map:netT,transparent:true,side:THREE.DoubleSide,depthWrite:false}),0,NET-.38,0);
+const tape=new THREE.Mesh(new THREE.BoxGeometry(DW*2,.04,.01),M(0xffffff));tape.position.set(0,NET-.02,0);scene.add(tape);
+/* ---------- shuttlecock ---------- */
+const shuttle=new THREE.Group();{const cork=new THREE.Mesh(new THREE.SphereGeometry(.0135,12,8,0,Math.PI*2,0,Math.PI/2),M(0xf6f2e8));cork.rotation.x=Math.PI;cork.position.y=0;
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.034,.013,.07,16,1,true),M(0xffffff,{side:THREE.DoubleSide,transparent:true,opacity:.92}));skirt.position.y=.035;
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.0145,.0145,.008,12),M(0xff5a3c));band.position.y=.006;shuttle.add(cork,skirt,band);shuttle.scale.setScalar(1.6);shuttle.traverse(o=>o.castShadow=true)}
+scene.add(shuttle);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.06,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.24,32),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:.7,side:THREE.DoubleSide,depthTest:false}));ring.renderOrder=5;scene.add(ring);
+const trailG=new THREE.BufferGeometry(),trailN=24,trailP=new Float32Array(trailN*3);trailG.setAttribute('position',new THREE.BufferAttribute(trailP,3));
+const trail=new THREE.Line(trailG,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.35}));trail.frustumCulled=false;scene.add(trail);
+/* ---------- rackets ---------- */
+function racket(frame){const g=new THREE.Group(),fm=M(frame,{metalness:.4,roughness:.35});
+  const head=new THREE.Mesh(new THREE.TorusGeometry(.1,.007,8,32),fm);head.scale.set(1,1.25,1);head.position.y=.53;
+  const str=new THREE.Mesh(new THREE.CircleGeometry(.1,24),new THREE.MeshBasicMaterial({map:strT,transparent:true,side:THREE.DoubleSide,depthWrite:false}));str.scale.set(1,1.25,1);str.position.y=.53;
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.26,6),fm);shaft.position.y=.28;
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.014,.016,.2,10),M(0x222222));grip.position.y=.07;g.add(head,str,shaft,grip);g.traverse(o=>o.castShadow=true);return g}
+const pr=racket(0xff5a3c);scene.add(pr);
+const arm=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,1,10),M(0xd9a582,{roughness:.6}));scene.add(arm);
+const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.25,10),M(0x1f7a57));scene.add(sleeve);
+/* opponent */
+const opp=new THREE.Group();{const shirt=M(0xff5a3c),skin=M(0xc98d6a),shorts=M(0x222c28);
+  const legs=new THREE.Mesh(new THREE.CylinderGeometry(.16,.14,.85,10),shorts);legs.position.y=.43;
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.18,.65,12),shirt);body.position.y=1.17;
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),skin);hd.position.y=1.65;const hair=new THREE.Mesh(new THREE.SphereGeometry(.125,16,8,0,7,0,1.4),M(0x1a1410));hair.position.y=1.67;
+  opp.add(legs,body,hd,hair);opp.traverse(o=>o.castShadow=true)}
+const oArm=new THREE.Group();oArm.position.set(.26,1.4,0);const oa=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.5,8),M(0xc98d6a));oa.position.y=.25;oArm.add(oa);
+const orq=racket(0x2a7de1);orq.position.y=.45;oArm.add(orq);opp.add(oArm);scene.add(opp);
+/* ---------- audio ---------- */
+let A=null;const au=()=>{try{A=A||new (window.AudioContext||window.webkitAudioContext)();A.resume()}catch(e){A=null}};
+function pock(v=.5,f=1800){if(!A)return;const n=A.sampleRate*.08,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,6);
+  const s=A.createBufferSource(),bp=A.createBiquadFilter(),g=A.createGain();s.buffer=b;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=1.2;g.gain.value=v;s.connect(bp);bp.connect(g);g.connect(A.destination);s.start()}
+function tone(f,d,v){if(!A)return;const o=A.createOscillator(),g=A.createGain(),t=A.currentTime;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(A.destination);o.start();o.stop(t+d)}
+/* ---------- physics helpers ---------- */
+function stepP(p,v,dt){const s=Math.hypot(v.x,v.y,v.z);v.x-=K*s*v.x*dt;v.z-=K*s*v.z*dt;v.y-=(G+K*s*v.y)*dt;p.x+=v.x*dt;p.y+=v.y*dt;p.z+=v.z*dt}
+function sim(p0,v0,fn,maxT=6){const p={...p0},v={...v0};for(let t=0;t<maxT;t+=.01){stepP(p,v,.01);const r=fn(p,v,t);if(r)return r;if(p.y<=0)return {land:{...p},t}}return null}
+function netY(p0,v0){let y=null;const s0=Math.sign(p0.z);sim(p0,v0,p=>{if(Math.sign(p.z)!==s0&&y===null){y=p.y;return 1}});return y}
+function launch(p,tx,tz,ang){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),ux=dx/d,uz=dz/d;let a=ang;
+  for(let tries=0;tries<7;tries++){const mk=s=>({x:ux*s*Math.cos(a),y:s*Math.sin(a),z:uz*s*Math.cos(a)});let lo=2,hi=45;
+    for(let i=0;i<22;i++){const m=(lo+hi)/2,r=sim(p,mk(m),()=>0);const ld=r&&r.land?Math.hypot(r.land.x-p.x,r.land.z-p.z):0;if(ld<d)lo=m;else hi=m}
+    const v=mk((lo+hi)/2),ny=netY(p,v);if(ny===null||ny>NET+.12)return v;a+=.09}
+  return {x:ux*12*Math.cos(a),y:12*Math.sin(a),z:uz*12*Math.cos(a)}}
+function smashV(p,tx,tz,sp){let tzz=tz;for(let i=0;i<10;i++){const dx=tx-p.x,dy=-p.y,dz=tzz-p.z,d=Math.hypot(dx,dy,dz),v={x:dx/d*sp,y:dy/d*sp+1.2,z:dz/d*sp},ny=netY(p,v);if(ny===null||ny>NET+.08)return v;tzz+=Math.sign(tz)*.5}
+  return launch(p,tx,tz,.25)}
+/* ---------- game state ---------- */
+const st={sh:{x:0,y:1.2,z:2},sv:{x:0,y:0,z:0},mode:'idle',last:null,server:'P',score:{P:0,A:0},pl:{x:.6,z:3.6},op:{x:0,z:-3.6},opT:{x:0,z:-3.6},opWait:0,plT:null,over:true,swingT:0,serveT:0,trail:[],hitAt:0};
+const mouse={x:.3,y:-.2},hist=[];const aimL=new THREE.Vector3(.3,-.2,-REACH);const swingSpd=()=>{const n=hist.length;if(n<2)return 0;const a=hist[0],b=hist[n-1],dt=Math.max(.016,(b.t-a.t)/1000);return Math.hypot(b.x-a.x,b.y-a.y)/dt};
+let headW=new THREE.Vector3(),headPrev=new THREE.Vector3(),pitch=0,yaw=0;
+stage.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-((e.clientY-r.top)/r.height*2-1)});
+stage.addEventListener('pointerdown',e=>{const r=stage.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-((e.clientY-r.top)/r.height*2-1);au()});
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+const msg=t=>$('msg').textContent=t;
+function pop(t){const p=$('pop');p.textContent=t;p.classList.remove('show');void p.offsetWidth;p.classList.add('show')}
+function hud(){$('sP').textContent=st.score.P;$('sA').textContent=st.score.A;$('svP').classList.toggle('on',st.server==='P');$('svA').classList.toggle('on',st.server==='A')}
+/* local racket head from cursor, in camera space */
+function headLocal(){const th=Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*REACH;return new THREE.Vector3(mouse.x*th*cam.aspect,mouse.y*th,-REACH)}
+function serve(){const s=st.server,even=st.score[s]%2===0;
+  st.mode='serve';st.last=null;st.trail=[];st.opMissed=0;st.netted=null;$('spd').textContent='';st.plT=null;
+  if(s==='P'){const lane=even?1:-1;st.pl={x:lane*.9,z:3.3};st.op={x:-lane*.9,z:-3.6};st.sh={x:st.pl.x+.28,y:1.3,z:st.pl.z-REACH};msg('Lượt bạn giao. Vung vợt qua quả cầu treo trước mặt.')}
+  else{const lane=even?-1:1;st.op={x:lane*.9,z:-3.4};st.pl={x:-lane*.9,z:3.6};st.sh={x:st.op.x+.3,y:1.05,z:st.op.z+.45};st.serveT=1.2;msg(st.online?'Đối thủ giao cầu…':'Máy giao cầu…')}
+  st.opT={...st.op};st.opNet={...st.op};st.sv={x:0,y:0,z:0};hud()}
+function point(w,why,code){if(st.mode==='dead'||st.over)return;st.mode='dead';if(st.online)return netPoint(w,code);st.score[w]++;st.server=w;hud();
+  tone(w==='P'?880:330,.35,.12);pop(w==='P'?'Điểm cho bạn':'Điểm cho máy');msg(why);
+  const a=st.score.P,b=st.score.A,done=(Math.max(a,b)>=WIN&&Math.abs(a-b)>=2)||Math.max(a,b)>=15;
+  setTimeout(()=>{if(done)return finish();serve()},1500)}
+function finish(){st.over=true;const win=st.score.P>st.score.A;showOv(win?'Bạn thắng!':'Máy thắng','Tỉ số '+st.score.P+' – '+st.score.A+'. '+(win?'Thử mức khó hơn xem sao.':'Mẹo: vung lên khi cầu thấp, chỉ đập khi cầu ở trên đầu.'),'aiOver')}
+/* player hit */
+function playerHit(sp){const n=hist.length;if(n<2)return;const a=hist[0],b=hist[n-1],dt=Math.max(.016,(b.t-a.t)/1000),vx=(b.x-a.x)/dt,vy=(b.y-a.y)/dt,spd=Math.hypot(vx,vy),h=st.sh.y,p={...st.sh};
+  let tx=Math.max(-HW+.35,Math.min(HW-.35,p.x*.3+vx*.45+(Math.random()-.5)*.3)),v,name;
+  if(vy<-2.2&&h>1.95&&st.mode!=='serve'){v=smashV(p,tx,-(2.8+Math.random()*1.4),Math.min(34,20+spd*2.2));name='Đập cầu!'}
+  else if(vy>1.4||(st.mode==='serve'&&spd>1.2)){const deep=Math.min(L-.35,4.6+spd*.25);v=launch(p,tx,-deep,h<1.3?.95:.85);name=h<1.3?'Hất cầu':'Lốp sâu'}
+  else if(spd>2.6){v=launch(p,tx,-(3.8+Math.min(2,spd*.15)),.16);name='Tạt cầu'}
+  else{v=launch(p,tx*.7,-(1.1+spd*.35+Math.random()*.4),.6);name='Bỏ nhỏ'}
+  st.sv=v;st.last='P';st.mode='rally';st.hitAt=performance.now();const kmh=Math.round(Math.hypot(v.x,v.y,v.z)*3.6);
+  pock(name==='Đập cầu!'?.9:.55,name==='Đập cầu!'?1300:1900);pop(name);$('spd').textContent=kmh+' km/h';msg('');if(st.online)wsSend({t:'hit',p:toC(st.sh),v:toC(v),name});else planOpp()}
+/* opponent planning & hitting */
+function intercept(side,maxY){let pt=null;sim(st.sh,st.sv,(p,v)=>{if(side*p.z>.6&&v.y<0&&p.y<maxY&&p.y>.25){pt={...p};return 1}});return pt}
+function planOpp(){const d=DIFF[diff],pt=intercept(-1,2.35);st.opWait=d.react;if(pt)st.opT={x:Math.max(-DW,Math.min(DW,pt.x-.3)),z:Math.max(-L-.6,Math.min(-.7,pt.z-.45))}}
+function oppHit(){const d=DIFF[diff],p={...st.sh},h=p.y;if(Math.random()<d.miss){st.opMissed=1;return}
+  let tx=(Math.random()*2-1)*(HW-.4),v,name,r=Math.random();if(Math.random()<d.err)tx=Math.sign(tx||1)*(HW+.3);
+  if(h>1.9&&r<d.smash*.6){v=smashV(p,tx,2.8+Math.random()*1.6,18+diff*4);name='Máy đập!'}
+  else if(r<.45){v=launch(p,tx,5.2+Math.random()*1.2,.85);name=''}
+  else if(r<.72){v=launch(p,tx*.8,1.4+Math.random()*.9,.6);name='Máy bỏ nhỏ'}
+  else{v=launch(p,tx,3.6+Math.random()*1.4,.18);name=''}
+  if(Math.random()<d.err*.5){v.y*=.8}
+  st.sv=v;st.last='A';st.mode='rally';oArm.rotation.x=-1.6;pock(name?.8:.5,1500);if(name)pop(name);
+  $('spd').textContent=Math.round(Math.hypot(v.x,v.y,v.z)*3.6)+' km/h';const pt=intercept(1,1.95);st.plT=pt?{x:pt.x-.28,z:Math.min(L+.4,Math.max(1.1,pt.z+REACH))}:null}
+/* ---------- main loop ---------- */
+let lastT=0;
+function frame(t){requestAnimationFrame(frame);const dt=Math.max(0,Math.min(.033,(t-lastT)/1000||0));lastT=t;if(!st.over&&!st.paused)update(dt);render()}
+function update(dt){
+  /* player movement */
+  let mx=(keys.d?1:0)-(keys.a?1:0),mz=(keys.s?1:0)-(keys.w?1:0);const sp=5*dt;
+  if(mx||mz){st.pl.x+=mx*sp;st.pl.z+=mz*sp}else if($('auto').checked&&st.plT&&st.mode==='rally'&&st.last==='A'){const dx=st.plT.x-st.pl.x,dz=st.plT.z-st.pl.z,d=Math.hypot(dx,dz),m=Math.min(d,(diff===0?6:5)*dt);if(d>.01){st.pl.x+=dx/d*m;st.pl.z+=dz/d*m}}
+  st.pl.x=Math.max(-DW-.8,Math.min(DW+.8,st.pl.x));st.pl.z=Math.max(1.05,Math.min(L+1.2,st.pl.z));
+  /* camera */
+  /* camera follows the shuttle so you can always see it coming */
+  const cdx=st.sh.x-st.pl.x,cdz=st.sh.z-st.pl.z,hd=Math.hypot(cdx,cdz);let wy=yaw,wp=pitch,crate=6;
+  if(st.mode==='serve'&&st.server==='P'){wy=0;wp=-.1;crate=4}
+  else if(hd>1.1||cdz<-1.1){wy=Math.max(-1,Math.min(1,Math.atan2(-cdx,-cdz)));wp=Math.max(-.6,Math.min(1,Math.atan2(st.sh.y-EYE,Math.max(.6,hd))))}
+  if(cdz>-.2&&st.mode!=='serve'){wy=yaw;wp=pitch}
+  yaw+=(wy-yaw)*Math.min(1,dt*crate);pitch+=(wp-pitch)*Math.min(1,dt*crate);
+  cam.position.set(st.pl.x,EYE,st.pl.z);cam.rotation.set(pitch,yaw,0);cam.updateMatrixWorld();
+  headPrev.copy(headW);const hl=headLocal();
+  hist.push({x:hl.x,y:hl.y,t:performance.now()});while(hist.length>1&&performance.now()-hist[0].t>90)hist.shift();
+  st.cross=null;if(st.mode==='rally'&&st.last==='A'){sim(st.sh,st.sv,(p)=>{if(p.z>st.pl.z-REACH-.05&&p.z>0){st.cross={...p};return 1}},2.5);if(st.cross&&st.cross.y<=0)st.cross=null}
+  const th=Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*REACH;let tgt=hl,rate=10;
+  if($('aim').checked&&st.cross){const lp=cam.worldToLocal(new THREE.Vector3(st.cross.x,st.cross.y,st.cross.z));lp.z=-REACH;
+    lp.x=Math.max(-th*cam.aspect*1.15,Math.min(th*cam.aspect*1.15,lp.x));lp.y=Math.max(-th*1.25,Math.min(th*1.25,lp.y));tgt=lp;rate=16}
+  aimL.lerp(tgt,Math.min(1,dt*rate));headW.copy(aimL).applyMatrix4(cam.matrixWorld);
+  /* opponent movement */
+  const d=DIFF[diff];if(st.online){const dx=st.opNet.x-st.op.x,dz=st.opNet.z-st.op.z;st.op.x+=dx*Math.min(1,dt*12);st.op.z+=dz*Math.min(1,dt*12)}else if(st.opWait>0)st.opWait-=dt;else{const dx=st.opT.x-st.op.x,dz=st.opT.z-st.op.z,dd=Math.hypot(dx,dz),m=Math.min(dd,d.sp*dt);if(dd>.01){st.op.x+=dx/dd*m;st.op.z+=dz/dd*m}}
+  oArm.rotation.x+=(-.3-oArm.rotation.x)*Math.min(1,dt*6);
+  /* serve */
+  if(st.mode==='serve'){if(st.server==='A'&&st.online){st.sh={x:st.op.x+.3,y:1.05,z:st.op.z+.45}}else if(st.server==='A'){st.serveT-=dt;if(st.serveT<=0){st.sh={x:st.op.x+.3,y:1.05,z:st.op.z+.45};const p={...st.sh};
+      const tx=Math.max(-HW+.4,Math.min(HW-.4,st.pl.x*1.2));st.sv=Math.random()<.6?launch(p,tx,5.6+Math.random()*.7,.95):launch(p,tx,2.3+Math.random()*.4,.5);st.last='A';st.mode='rally';oArm.rotation.x=-1.4;pock(.5,1500);
+      const pt=intercept(1,1.95);st.plT=pt?{x:pt.x-.28,z:Math.min(L+.4,Math.max(1.1,pt.z+REACH))}:null;msg('')}}
+    else{st.sh={x:st.pl.x+.28,y:1.3+Math.sin(t2()*3)*.01,z:st.pl.z-REACH};if(headW.distanceTo(st.sh)<.2||($('aim').checked&&swingSpd()>1.3)){playerHit()}}}
+  /* rally physics with substeps */
+  if(st.mode==='rally'||st.mode==='dead'){const n=4,h=dt/n;for(let i=0;i<n;i++){const pz=st.sh.z,py=st.sh.y;stepP(st.sh,st.sv,h);
+      if(Math.sign(pz)!==Math.sign(st.sh.z)&&Math.abs(st.sh.x)<DW&&st.sh.y<NET&&st.mode==='rally'){st.sh.z=pz;st.sv={x:0,y:Math.min(0,st.sv.y),z:0};pock(.3,600);st.netted=st.last}
+      if(st.mode==='rally'&&st.last==='A'&&st.sh.z>0){const hp=new THREE.Vector3().lerpVectors(headPrev,headW,(i+1)/n);if(hp.distanceTo(st.sh)<(diff===0?.3:.24)&&performance.now()-st.hitAt>250){playerHit();break}}
+      if(st.mode==='rally'&&st.last==='P'&&st.sh.z<-.3&&!st.opMissed&&!st.online){const rx=st.op.x+.3,rz=st.op.z+.45;if(Math.hypot(st.sh.x-rx,st.sh.z-rz)<.75&&st.sh.y>.3&&st.sh.y<2.6){oppHit();if(st.opMissed)break;break}}
+      if(st.sh.y<=0){st.sh.y=0;landed();break}}}
+  if(st.online&&performance.now()-NW.lastPos>50){NW.lastPos=performance.now();wsSend({t:'pos',...toC({x:st.pl.x,y:0,z:st.pl.z})})}
+  /* trail */
+  st.trail.unshift({...st.sh});if(st.trail.length>trailN)st.trail.pop()}
+let clock0=performance.now();const t2=()=>(performance.now()-clock0)/1000;
+function landed(){const p=st.sh;st.sv={x:0,y:0,z:0};if(st.mode!=='rally')return;st.opMissed=0;pock(.2,500);
+  const inX=Math.abs(p.x)<=HW+.02,inZ=Math.abs(p.z)<=L+.02,side=p.z>0?'P':'A';
+  if(st.netted&&side===st.netted){st.netted=null;return point(st.last==='P'?'A':'P',st.last==='P'?'Cầu vướng lưới.':'Máy đánh vướng lưới.','net')}
+  st.netted=null;
+  if(!(inX&&inZ))return point(st.last==='P'?'A':'P',st.last==='P'?'Cầu ra ngoài.':'Máy đánh ra ngoài.','out');
+  if(side==='A')point('P','Cầu rơi trong sân đối phương.','in');else point('A','Bạn không đón kịp.','in')}
+/* ---------- render ---------- */
+const up=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3(),q=new THREE.Quaternion();
+function render(){
+  shuttle.position.set(st.sh.x,st.sh.y,st.sh.z);const sp=Math.hypot(st.sv.x,st.sv.y,st.sv.z);
+  if(sp>.3){tmp.set(st.sv.x,st.sv.y,st.sv.z).normalize().negate();q.setFromUnitVectors(up,tmp);shuttle.quaternion.slerp(q,.5)}
+  shadow.position.set(st.sh.x,.012,st.sh.z);
+  const tr=st.trail;for(let i=0;i<trailN;i++){const p=tr[Math.min(i,tr.length-1)]||st.sh;trailP[i*3]=p.x;trailP[i*3+1]=p.y;trailP[i*3+2]=p.z}trailG.attributes.position.needsUpdate=true;trail.visible=sp>12;
+  /* player racket + arm */
+  const shoulder=new THREE.Vector3(.32,-.42,-.05).applyMatrix4(cam.matrixWorld);
+  const dir=tmp.copy(headW).sub(shoulder).add(new THREE.Vector3(0,.25,0)).normalize();
+  q.setFromUnitVectors(up,dir);pr.quaternion.copy(q);pr.position.copy(headW).addScaledVector(dir,-.53);
+  const hand=pr.position.clone().addScaledVector(dir,.07),mid=hand.clone().add(shoulder).multiplyScalar(.5),len=hand.distanceTo(shoulder);
+  arm.position.copy(mid);arm.scale.set(1,len,1);arm.quaternion.setFromUnitVectors(up,hand.clone().sub(shoulder).normalize());
+  sleeve.position.copy(shoulder);sleeve.quaternion.copy(arm.quaternion);
+  /* opponent */
+  opp.position.set(st.op.x,0,st.op.z);opp.rotation.y=0;
+  /* intercept ring */
+  ring.visible=false;if($('ring').checked&&st.mode==='rally'&&st.last==='A'){const pt=st.cross;
+    if(pt&&pt.y>0){ring.visible=true;ring.position.set(pt.x,pt.y,pt.z);ring.quaternion.copy(cam.quaternion)}}
+  if(st.mode==='serve'&&st.server==='P'&&$('ring').checked){ring.visible=true;ring.position.set(st.sh.x,st.sh.y,st.sh.z);ring.quaternion.copy(cam.quaternion)}
+  R3.render(scene,cam)}
+/* ---------- controls ---------- */
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b))});
+function newGame(){au();netClose();$('nameA').textContent='Máy';st.score={P:0,A:0};st.server='P';st.over=false;st.paused=false;ov.hidden=true;hud();serve()}
+const fs=()=>{try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}};
+function showOv(t,p,m){$('ovT').textContent=t;$('ovP').textContent=p;$('menu').hidden=m!=='menu';document.querySelector('.ctl').hidden=!(m==='menu'||m==='pause');
+  $('codeBig').hidden=m!=='wait';$('act').hidden=m==='menu';$('go').hidden=!['pause','aiOver','onOver'].includes(m);$('newG').hidden=m!=='pause';
+  $('go').textContent=m==='pause'?'Tiếp tục':m==='aiOver'?'Ván mới':'Đấu lại';$('leave').textContent=m==='wait'?'Huỷ phòng':m==='onOver'?'Rời phòng':'Về menu';
+  $('load').textContent=m==='pause'?'Esc hoặc P để tạm dừng.':'';ov.dataset.mode=m;ov.hidden=false}
+function menu(){st.over=true;st.paused=false;showOv('Cầu lông góc nhìn thứ nhất','Chuột là bàn tay cầm vợt. Vung lên để lốp, vung xuống khi cầu cao để đập, vung ngang để tạt, đưa nhẹ để bỏ nhỏ. Được 11 điểm trước là thắng.','menu');
+  $('load').textContent=window.Peer?'Chơi online: một người bấm Tạo phòng rồi gửi mã, người kia nhập mã và bấm Vào phòng.':'Không tải được thư viện kết nối online. Kiểm tra mạng rồi tải lại trang.'}
+function pause(){if(st.over||st.paused||st.online)return;st.paused=true;showOv('Tạm dừng','Tỉ số '+st.score.P+' – '+st.score.A+'. Bấm Tiếp tục để quay lại sân.','pause')}
+$('vsAI').onclick=()=>{fs();newGame()};
+$('go').onclick=()=>{fs();au();const m=ov.dataset.mode;if(m==='pause'){st.paused=false;ov.hidden=true}else if(m==='aiOver')newGame();else if(m==='onOver'){wsSend({t:'rematch'});$('load').textContent='Đang chờ đối thủ…'}};
+$('newG').onclick=()=>{fs();newGame()};
+$('leave').onclick=()=>{netClose();menu()};
+addEventListener('keydown',e=>{if((e.key==='Escape'||e.key==='p'||e.key==='P')&&ov.hidden)pause()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&ov.hidden)pause()});
+/* ---------- online ---------- */
+const NW={peer:null,conn:null,role:null,lastPos:0};
+const otherRole=()=>NW.role==='host'?'guest':'host';
+const toC=v=>NW.role==='guest'?{x:-v.x,y:v.y,z:-v.z}:{x:v.x,y:v.y,z:v.z},fromC=toC;
+/* Kết nối trực tiếp hai máy (WebRTC qua PeerJS). Máy tạo phòng giữ tỉ số và lượt giao, như một server nhỏ. */
+const WIN_N=11,CAP_N=15,PREFIX='caulong3d-';
+const room={score:{host:0,guest:0},server:'host',over:false};
+function hostStart(){room.score={host:0,guest:0};room.server='host';room.over=false;const m={t:'start',score:{...room.score},server:room.server};onNet(m);peerSend(m)}
+function hostHandle(from,m){if(!m||typeof m.t!=='string')return;
+  if(m.t==='hit'||m.t==='pos'){if(from==='host')peerSend(m);else onNet(m);return}
+  if(m.t==='point'){if(room.over||!NW.conn)return;if(m.rally!==room.score.host+room.score.guest)return;if(m.winner!=='host'&&m.winner!=='guest')return;
+    room.score[m.winner]++;room.server=m.winner;const s=room.score;room.over=(Math.max(s.host,s.guest)>=WIN_N&&Math.abs(s.host-s.guest)>=2)||Math.max(s.host,s.guest)>=CAP_N;
+    const out={t:'score',score:{...s},server:room.server,winner:m.winner,why:m.why,hitter:m.hitter,done:room.over};onNet(out);peerSend(out);return}
+  if(m.t==='rematch'&&NW.conn)hostStart()}
+function peerSend(m){const c=NW.conn;if(c&&c.open)try{c.send(m)}catch(e){}}
+function wsSend(m){if(NW.role==='host')hostHandle('host',m);else peerSend(m)}
+function netClose(){const p=NW.peer,c=NW.conn;NW.peer=null;NW.conn=null;st.online=false;try{c&&c.close()}catch(e){}try{p&&p.destroy()}catch(e){}}
+function lost(){if(st.online||['wait','onOver'].includes(ov.dataset.mode)){netClose();st.over=true;showOv('Đối thủ đã rời phòng','Kết nối giữa hai máy đã ngắt.','left')}}
+function wire(c){c.on('data',m=>{if(NW.conn!==c)return;if(NW.role==='host')hostHandle('guest',m);else onNet(m)});c.on('close',()=>{if(NW.conn===c)lost()});c.on('error',()=>{if(NW.conn===c)lost()})}
+const LET='ABCDEFGHJKLMNPQRSTUVWXYZ',rndCode=()=>Array.from({length:4},()=>LET[Math.floor(Math.random()*LET.length)]).join('');
+function createRoom(tries=0){au();if(!window.Peer){$('load').textContent='Không tải được thư viện kết nối online.';return}netClose();$('load').textContent='Đang tạo phòng…';
+  const code=rndCode(),p=new Peer(PREFIX+code);NW.peer=p;NW.role='host';
+  p.on('open',()=>{if(NW.peer!==p)return;$('codeBig').textContent=code;showOv('Phòng đã tạo','Gửi mã này cho bạn của bạn. Họ mở cùng file game này, nhập mã và bấm Vào phòng.','wait');$('load').textContent='Đang chờ đối thủ vào phòng…'});
+  p.on('connection',c=>{if(NW.peer!==p)return;if(NW.conn){c.on('open',()=>{c.send({t:'error',text:'Phòng đã đủ hai người.'});setTimeout(()=>c.close(),300)});return}
+    NW.conn=c;wire(c);c.on('open',()=>{if(NW.conn===c)hostStart()})});
+  p.on('error',e=>{if(NW.peer!==p)return;if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);$('load').textContent='Không tạo được phòng ('+e.type+'). Thử lại sau.';if(ov.dataset.mode==='wait')lost()});
+  p.on('disconnected',()=>{if(NW.peer===p&&!NW.conn)try{p.reconnect()}catch(e){}})}
+function joinRoom(code){au();if(!window.Peer){$('load').textContent='Không tải được thư viện kết nối online.';return}netClose();$('load').textContent='Đang vào phòng '+code+'…';
+  const p=new Peer();NW.peer=p;NW.role='guest';
+  p.on('open',()=>{if(NW.peer!==p)return;const c=p.connect(PREFIX+code,{reliable:true});NW.conn=c;wire(c);c.on('open',()=>{if(NW.conn===c)$('load').textContent='Đã vào phòng, đang bắt đầu…'})});
+  p.on('error',e=>{if(NW.peer!==p)return;$('load').textContent=e.type==='peer-unavailable'?'Không có phòng '+code+'.':'Không vào được phòng ('+e.type+').';netClose()})}
+function onNet(m){
+  if(m.t==='created'){NW.role='host';$('codeBig').textContent=m.code;showOv('Phòng đã tạo','Gửi mã này cho bạn của bạn. Họ mở cùng trang này, nhập mã và bấm Vào phòng.','wait');$('load').textContent='Đang chờ đối thủ vào phòng…'}
+  else if(m.t==='joined'){NW.role='guest'}
+  else if(m.t==='error'){$('load').textContent=m.text;netClose();if(ov.dataset.mode!=='menu')menu()}
+  else if(m.t==='start'){st.online=true;$('nameA').textContent='Đối thủ';st.over=false;st.paused=false;st.score={P:m.score[NW.role],A:m.score[otherRole()]};st.server=m.server===NW.role?'P':'A';ov.hidden=true;hud();serve()}
+  else if(m.t==='pos'){if(st.online){const p=fromC(m);st.opNet={x:p.x,z:p.z}}}
+  else if(m.t==='hit'){if(st.online)remoteHit(m)}
+  else if(m.t==='score'){if(st.online)onScore(m)}
+  else if(m.t==='left'){if(st.online||ov.dataset.mode==='wait'||ov.dataset.mode==='onOver'){netClose();st.over=true;showOv('Đối thủ đã rời phòng','Ván đấu kết thúc.','left')}}}
+function remoteHit(m){const p=fromC(m.p),v=fromC(m.v);st.sh=p;st.sv=v;st.last='A';st.mode='rally';st.netted=null;st.trail=[];st.hitAt=performance.now();oArm.rotation.x=-1.6;pock(.6,1500);
+  if(m.name==='Đập cầu!')pop('Đối thủ đập!');$('spd').textContent=Math.round(Math.hypot(v.x,v.y,v.z)*3.6)+' km/h';msg('');
+  const pt=intercept(1,1.95);st.plT=pt?{x:pt.x-.28,z:Math.min(L+.4,Math.max(1.1,pt.z+REACH))}:null}
+function netPoint(w,code){const rally=st.score.P+st.score.A,me=NW.role,ot=otherRole(),out={t:'point',rally,winner:w==='P'?me:ot,why:code,hitter:st.last==='P'?me:ot};
+  if(st.last==='A')wsSend(out);else setTimeout(()=>{if(st.online&&st.score.P+st.score.A===rally)wsSend(out)},2500)}
+function onScore(m){const me=NW.role,ot=otherRole(),won=m.winner===me,hitMe=m.hitter===me;st.score={P:m.score[me],A:m.score[ot]};st.server=m.server===me?'P':'A';st.mode='dead';hud();
+  tone(won?880:330,.35,.12);pop(won?'Điểm cho bạn':'Điểm cho đối thủ');
+  msg(m.why==='net'?(hitMe?'Cầu vướng lưới.':'Đối thủ đánh vướng lưới.'):m.why==='out'?(hitMe?'Cầu ra ngoài.':'Đối thủ đánh ra ngoài.'):(won?'Cầu rơi trong sân đối phương.':'Bạn không đón kịp.'));
+  const sum=m.score.host+m.score.guest;setTimeout(()=>{if(!st.online||st.score.P+st.score.A!==sum)return;if(m.done){st.over=true;const win=st.score.P>st.score.A;showOv(win?'Bạn thắng!':'Đối thủ thắng','Tỉ số '+st.score.P+' – '+st.score.A+'.','onOver')}else serve()},1500)}
+$('mkRoom').onclick=()=>createRoom();
+$('joinF').addEventListener('submit',e=>{e.preventDefault();const c=$('code').value.trim().toUpperCase();if(c.length!==4){$('load').textContent='Mã phòng gồm 4 chữ cái.';return}joinRoom(c)});
+try{const s=JSON.parse(localStorage.getItem('caulong-opts')||'{}');if(s.d!=null){diff=s.d;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',+x.dataset.d===diff))}if(s.a!=null)$('auto').checked=s.a;if(s.r!=null)$('ring').checked=s.r;if(s.m!=null)$('aim').checked=s.m}catch(e){}
+const saveOpts=()=>{try{localStorage.setItem('caulong-opts',JSON.stringify({d:diff,a:$('auto').checked,r:$('ring').checked,m:$('aim').checked}))}catch(e){}};
+document.querySelector('.ctl').addEventListener('click',()=>setTimeout(saveOpts,0));
+serve();st.over=true;hud();msg('');requestAnimationFrame(frame);menu();$('vsAI').disabled=false;
+}
+}
+</script>
+</body>
+</html>
