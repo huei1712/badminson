@@ -307,10 +307,14 @@ function createRoom(tries=0){au();if(!window.Peer){$('load').textContent='Không
     NW.conn=c;wire(c);c.on('open',()=>{if(NW.conn===c)hostStart()})});
   p.on('error',e=>{if(NW.peer!==p)return;if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);$('load').textContent='Không tạo được phòng ('+e.type+'). Thử lại sau.';if(ov.dataset.mode==='wait')lost()});
   p.on('disconnected',()=>{if(NW.peer===p&&!NW.conn)try{p.reconnect()}catch(e){}})}
-function joinRoom(code){au();if(!window.Peer){$('load').textContent='Không tải được thư viện kết nối online.';return}netClose();$('load').textContent='Đang vào phòng '+code+'…';
-  const p=new Peer();NW.peer=p;NW.role='guest';
-  p.on('open',()=>{if(NW.peer!==p)return;const c=p.connect(PREFIX+code,{reliable:true});NW.conn=c;wire(c);c.on('open',()=>{if(NW.conn===c)$('load').textContent='Đã vào phòng, đang bắt đầu…'})});
-  p.on('error',e=>{if(NW.peer!==p)return;$('load').textContent=e.type==='peer-unavailable'?'Không có phòng '+code+'.':'Không vào được phòng ('+e.type+').';netClose()})}
+function joinRoom(code){au();if(!window.Peer){$('load').textContent='Không tải được thư viện kết nối online.';return}netClose();$('load').textContent='Bước 1/3: đang kết nối máy chủ tìm phòng…';
+  const p=new Peer();NW.peer=p;NW.role='guest';let stage=1;
+  const fail=t=>{if(NW.peer!==p)return;clearTimeout(to);netClose();$('load').textContent=t};
+  const to=setTimeout(()=>fail(stage===1?'Không kết nối được máy chủ tìm phòng. Kiểm tra mạng rồi thử lại.':stage===2?'Không tìm thấy phòng '+code+'. Kiểm tra mã, và máy tạo phòng phải còn mở trang.':'Tìm thấy phòng nhưng hai máy không nối được với nhau (mạng chặn kết nối trực tiếp). Thử đổi sang Wi‑Fi khác hoặc 4G.'),20000);
+  p.on('open',()=>{if(NW.peer!==p)return;stage=2;$('load').textContent='Bước 2/3: đang tìm phòng '+code+'…';const c=p.connect(PREFIX+code,{reliable:true});NW.conn=c;wire(c);
+    c.on('iceStateChanged',s=>{if(NW.conn!==c)return;if(s==='checking'){stage=3;$('load').textContent='Bước 3/3: đang nối hai máy…'}else if(s==='failed')fail('Hai máy không nối được với nhau (mạng chặn kết nối trực tiếp). Thử đổi sang Wi‑Fi khác hoặc 4G.')});
+    c.on('open',()=>{if(NW.conn!==c)return;clearTimeout(to);$('load').textContent='Đã vào phòng, đang bắt đầu…'})});
+  p.on('error',e=>{if(NW.peer!==p)return;fail(e.type==='peer-unavailable'?'Không có phòng '+code+'. Kiểm tra mã, và máy tạo phòng phải còn mở trang.':'Không vào được phòng ('+e.type+').')})}
 function onNet(m){
   if(m.t==='created'){NW.role='host';$('codeBig').textContent=m.code;showOv('Phòng đã tạo','Gửi mã này cho bạn của bạn. Họ mở cùng trang này, nhập mã và bấm Vào phòng.','wait');$('load').textContent='Đang chờ đối thủ vào phòng…'}
   else if(m.t==='joined'){NW.role='guest'}
